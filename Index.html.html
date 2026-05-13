@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MLS Search V2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0c0f;--surface:#131318;--surface2:#1a1a22;--surface3:#22222d;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.11);
+  --text:#e2e2ec;--muted:#6b6b80;--faint:#2e2e3a;
+  --accent:#7c6af7;--accent-dim:rgba(124,106,247,0.14);--accent-b:rgba(124,106,247,0.35);
+  --green:#3ecf8e;--green-dim:rgba(62,207,142,0.1);--green-b:rgba(62,207,142,0.3);
+  --red:#f06565;--red-dim:rgba(240,101,101,0.1);--red-b:rgba(240,101,101,0.3);
+  --amber:#e8a838;--amber-dim:rgba(232,168,56,0.1);--amber-b:rgba(232,168,56,0.3);
+  --blue:#5b9cf6;--blue-dim:rgba(91,156,246,0.1);--blue-b:rgba(91,156,246,0.3);
+  --r:8px;--r2:12px;--r3:16px;
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;--serif:'Instrument Serif',serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:13px;line-height:1.6;-webkit-font-smoothing:antialiased;height:100vh;overflow:hidden}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--faint);border-radius:3px}
+.app{display:flex;height:100vh}
+.sidebar{width:210px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column}
+.slogo{padding:1.25rem 1.25rem 1rem;border-bottom:1px solid var(--border)}
+.slogo-mark{font-family:var(--serif);font-size:17px;color:var(--text);font-style:italic;line-height:1.2}
+.slogo-sub{font-size:10px;color:var(--muted);margin-top:2px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+nav{padding:.5rem;flex:1;overflow-y:auto}
+.nv{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:var(--r);font-size:12.5px;color:var(--muted);cursor:pointer;border:none;background:none;width:100%;text-align:left;transition:all .15s}
+.nv:hover{color:var(--text);background:var(--surface2)}.nv.on{color:var(--text);background:var(--surface2);font-weight:500}
+.sfooter{padding:.75rem 1rem;border-top:1px solid var(--border)}
+.sfooter-name{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.sfooter-btn{font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;padding:2px 0;font-family:var(--sans)}
+.sfooter-btn:hover{color:var(--text)}
+.main{flex:1;overflow-y:auto;background:var(--bg)}
+.pg{padding:1.75rem 2rem;display:none;max-width:1300px}
+.pg.on{display:block}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem}
+.pt{font-family:var(--serif);font-size:22px;color:var(--text);font-style:italic}
+.ps{font-size:12px;color:var(--muted);margin-top:3px}
+.btn{padding:6px 14px;border-radius:var(--r);font-size:12px;font-weight:500;border:1px solid var(--border2);background:var(--surface2);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-family:var(--sans);transition:all .15s}
+.btn:hover{background:var(--surface3)}.btn-p{background:var(--accent);border-color:transparent;color:#fff}.btn-p:hover{background:#8d7ef8}
+.btn-sm{padding:3px 9px;font-size:11px}.btn-d{border-color:var(--red-b);color:var(--red);background:transparent}.btn-d:hover{background:var(--red-dim)}
+.btn-g{background:var(--green);border-color:transparent;color:#000;font-weight:600}.btn-g:hover{background:#4ee09a}
+.brow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.mg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:1.5rem}
+.mc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:.75rem 1rem}
+.ml{font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:.04em;text-transform:uppercase;margin-bottom:3px}
+.mv{font-size:21px;font-weight:600;line-height:1}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:1rem 1.25rem;margin-bottom:.75rem}
+.card-t{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.85rem}
+.tabs{display:flex;gap:3px;margin-bottom:1rem;border-bottom:1px solid var(--border)}
+.tab{padding:6px 14px;border-radius:var(--r) var(--r) 0 0;font-size:12px;border:none;cursor:pointer;background:transparent;color:var(--muted);font-family:var(--sans);margin-bottom:-1px;border-bottom:2px solid transparent;transition:all .15s}
+.tab:hover{color:var(--text)}.tab.on{color:var(--text);font-weight:500;border-bottom-color:var(--accent)}
+.tag{display:inline-flex;align-items:center;font-size:10px;padding:2px 7px;border-radius:20px;white-space:nowrap;font-family:var(--mono)}
+.tag-n{background:var(--surface3);color:var(--muted)}.tag-s{background:var(--green-dim);color:var(--green);border:1px solid var(--green-b)}
+.tag-d{background:var(--red-dim);color:var(--red);border:1px solid var(--red-b)}.tag-w{background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber-b)}
+.tag-i{background:var(--blue-dim);color:var(--blue);border:1px solid var(--blue-b)}.tag-a{background:var(--accent-dim);color:var(--accent);border:1px solid var(--accent-b)}
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r2)}
+table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+th{background:var(--surface);padding:7px 9px;text-align:left;font-weight:500;font-size:10px;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);letter-spacing:.04em;text-transform:uppercase}
+td{padding:6px 9px;border-bottom:1px solid var(--border);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr:last-child td{border-bottom:none}tr:hover td{background:var(--surface);cursor:pointer}
+.deal-row td:first-child{border-left:2px solid var(--green)}
+.sb{height:3px;border-radius:2px;background:var(--faint);margin-top:3px}.sf{height:3px;border-radius:2px}
+.fg{margin-bottom:.85rem}.fl{font-size:11px;color:var(--muted);display:block;margin-bottom:5px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em}
+.fi{width:100%;padding:7px 10px;border:1px solid var(--border2);border-radius:var(--r);background:var(--surface2);color:var(--text);font-size:13px;font-family:var(--sans);transition:border-color .15s}
+.fi:focus{border-color:var(--accent);outline:none}.fi::placeholder{color:var(--faint)}
+.dz{border:1.5px dashed var(--border2);border-radius:var(--r2);padding:1.25rem;text-align:center;cursor:pointer;transition:all .15s}
+.dz:hover{border-color:var(--accent);background:var(--accent-dim)}
+.dz.ov{border-color:var(--accent);background:var(--accent-dim)}
+.al{padding:.6rem .85rem;border-radius:var(--r);font-size:12px;margin-bottom:.75rem;line-height:1.5}
+.al-g{background:var(--green-dim);color:var(--green);border:1px solid var(--green-b)}
+.al-e{background:var(--red-dim);color:var(--red);border:1px solid var(--red-b)}
+.al-w{background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber-b)}
+.al-i{background:var(--blue-dim);color:var(--blue);border:1px solid var(--blue-b)}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:1rem}
+.setting-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:.75rem}
+.setting-label{font-size:11px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em;margin-bottom:.4rem}
+.setting-val{font-size:16px;font-weight:600;color:var(--text);font-family:var(--mono)}
+.setting-unit{font-size:11px;color:var(--muted);margin-left:3px}
+input[type=range]{width:100%;accent-color:var(--accent);margin-top:4px}
+input[type=number]{width:100%;padding:5px 8px;border:1px solid var(--border2);border-radius:var(--r);background:var(--surface2);color:var(--text);font-size:13px;font-family:var(--mono)}
+.deal-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);margin-bottom:.75rem;overflow:hidden;transition:border-color .15s}
+.deal-card:hover{border-color:var(--border2)}
+.deal-card-header{padding:1rem 1.25rem;display:flex;justify-content:space-between;align-items:flex-start;cursor:pointer;gap:1rem}
+.deal-card-body{padding:0 1.25rem 1rem;display:none}
+.deal-card.open .deal-card-body{display:block}
+.deal-address{font-size:14px;font-weight:500;color:var(--text)}
+.deal-sub{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+.deal-price{font-size:20px;font-weight:600;text-align:right;flex-shrink:0}
+.deal-ppsf{font-size:11px;color:var(--muted);font-family:var(--mono);text-align:right;margin-top:2px}
+.comp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-top:.75rem}
+.comp-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:.6rem .75rem}
+.comp-addr{font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.comp-detail{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:2px;line-height:1.5}
+.kw-badge{display:inline-flex;align-items:center;font-size:10px;padding:2px 8px;border-radius:20px;background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber-b);margin:2px}
+.var-bar-wrap{display:flex;align-items:center;gap:8px;margin:.25rem 0}
+.var-bar-bg{flex:1;height:6px;background:var(--faint);border-radius:3px;overflow:hidden}
+.var-bar-fill{height:6px;border-radius:3px;background:var(--green);transition:width .3s}
+.var-pct{font-size:12px;font-weight:600;font-family:var(--mono);min-width:48px}
+.flt{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:.85rem}
+.flt select,.flt input[type=text]{font-size:12px;padding:5px 8px;border-radius:var(--r);border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--sans)}
+.mbg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:200;backdrop-filter:blur(4px)}
+.mbg.on{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r3);padding:1.75rem;width:440px;max-height:85vh;overflow-y:auto;box-shadow:0 25px 60px rgba(0,0,0,.5)}
+.modal-t{font-family:var(--serif);font-size:18px;font-style:italic;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center}
+.modal-close{background:none;border:none;cursor:pointer;color:var(--muted);font-size:20px;line-height:1;padding:0}.modal-close:hover{color:var(--text)}
+.empty{text-align:center;padding:4rem 1rem;color:var(--muted)}
+.empty-icon{font-size:36px;display:block;margin-bottom:.75rem;opacity:.2}
+.empty-t{font-family:var(--serif);font-size:18px;font-style:italic;color:var(--text);margin-bottom:.5rem}
+.saved-search{display:flex;align-items:center;gap:6px;padding:5px 10px;margin:1px 6px;border-radius:var(--r);font-size:12px;color:var(--muted);cursor:pointer;border:none;background:none;width:calc(100% - 12px);text-align:left;transition:all .15s}
+.saved-search:hover{background:var(--surface2);color:var(--text)}
+.saved-search.active-search{background:var(--green-dim);color:var(--green);border:1px solid var(--green-b)}
+.saved-search-name{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saved-search-meta{font-size:10px;opacity:.7;font-family:var(--mono)}
+.saved-search-del{font-size:13px;opacity:0;padding:0 2px;background:none;border:none;cursor:pointer;color:var(--red);flex-shrink:0}
+.saved-search:hover .saved-search-del{opacity:1}.saved-search:hover .ss-rerun{opacity:1!important}
+.ss-divider{font-size:10px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:8px 16px 3px;opacity:.6}
+.deal-map{height:260px;border-radius:var(--r);border:1px solid var(--border);margin-top:.5rem;overflow:hidden;position:relative;background:var(--surface2)}
+.map-legend{position:absolute;bottom:8px;left:8px;z-index:1000;background:rgba(13,13,18,.85);border:1px solid var(--border2);border-radius:var(--r);padding:5px 8px;font-size:10px;font-family:var(--mono);color:var(--text);pointer-events:none}
+.map-legend-item{display:flex;align-items:center;gap:5px;margin:2px 0}
+.map-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bkrow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+.bkrow:last-child{border-bottom:none}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="slogo"><div class="slogo-mark">MLS<br>Search V2</div><div class="slogo-sub">Deal Finder</div></div>
+  <nav>
+    <button class="nv on" onclick="nav('search')" id="nv-search">🔍 Find Deals</button>
+    <button class="nv" onclick="nav('results')" id="nv-results">📋 Results <span id="resultsBadge" style="display:none;margin-left:auto;font-size:10px;background:var(--green);color:#000;padding:1px 6px;border-radius:10px;font-family:var(--mono)"></span></button>
+    <div class="ss-divider">Saved searches</div>
+    <div id="savedSearchNav"></div>
+    <button class="nv" onclick="nav('settings')" id="nv-settings" style="margin-top:4px">⚙ Settings</button>
+    <button class="nv" onclick="nav('backup')" id="nv-backup">💾 Backup</button>
+  </nav>
+  <div class="sfooter">
+    <div class="sfooter-name" id="susr">—</div>
+    <button class="sfooter-btn" onclick="showLogin()">↺ Switch user</button>
+  </div>
+</aside>
+<main class="main">
+
+<!-- SEARCH -->
+<div class="pg on" id="pg-search">
+  <div class="ph"><div><div class="pt">Find Deals</div><div class="ps">Load your files then run the deal finder</div></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:1rem">
+    <div class="card">
+      <div class="card-t">Active listings <span id="activeCount" style="color:var(--green);font-family:var(--mono)"></span></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label for="fActive" class="btn btn-p" style="cursor:pointer;justify-content:center;padding:10px">
+          📂 Load actives file
+        </label>
+        <input type="file" id="fActive" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileInput(event,'active')" multiple>
+        <div id="dzActiveLabel" style="font-size:11px;color:var(--muted);text-align:center">.xlsx or .csv · multiple files supported</div>
+      </div>
+      <div id="activePreview" style="margin-top:.6rem"></div>
+    </div>
+    <div class="card">
+      <div class="card-t">Sold / canceled comps <span id="soldCount" style="color:var(--blue);font-family:var(--mono)"></span></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label for="fSold" class="btn btn-p" style="cursor:pointer;justify-content:center;padding:10px">
+          📂 Load solds file
+        </label>
+        <input type="file" id="fSold" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileInput(event,'sold')" multiple>
+        <div id="dzSoldLabel" style="font-size:11px;color:var(--muted);text-align:center">.xlsx or .csv · multiple files supported</div>
+      </div>
+      <div id="soldPreview" style="margin-top:.6rem"></div>
+    </div>
+    <div class="card">
+      <div class="card-t" style="display:flex;justify-content:space-between;align-items:center"><span>Assessor data <span id="assessorCount" style="color:var(--amber);font-family:var(--mono)"></span></span></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label for="fAssessor" class="btn" style="cursor:pointer;justify-content:center;padding:10px">
+          🏛 Load assessor file (optional)
+        </label>
+        <input type="file" id="fAssessor" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileInput(event,'assessor')" multiple>
+        <div id="dzAssessorLabel" style="font-size:11px;color:var(--muted);text-align:center">Auto-fetched from Utah SGID API</div>
+      </div>
+      <div id="assessorPreview" style="margin-top:.6rem"></div>
+      <div style="margin-top:.4rem;font-size:11px;color:var(--muted)">Cols: Tax ID, Market Value, Taxable Value<br><a href="https://www.saltlakecounty.gov/assessor/view-a-property-valuation/" target="_blank" style="color:var(--accent)">SL County assessor →</a></div>
+    </div>
+  </div>
+  <div id="searchError" style="display:none" class="al al-e"></div>
+  <div style="display:flex;align-items:flex-end;gap:10px;margin-bottom:.75rem">
+    <div style="flex:1;max-width:280px"><label class="fl" style="margin-bottom:4px">Search name / city</label><input class="fi" id="cityName" placeholder="e.g. Sandy, Draper, Murray"></div>
+    <button class="btn btn-g" onclick="runSearch()" id="runBtn" style="padding:8px 24px;font-size:13px;flex-shrink:0">▶ Run deal finder</button>
+    <button class="btn btn-sm" onclick="loadSample()" style="flex-shrink:0">Load sample</button>
+    <button class="btn btn-sm btn-d" onclick="clearAll()" style="flex-shrink:0">Clear all</button>
+  </div>
+  <div style="padding:1rem 1.25rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2)">
+    <div class="card-t" style="margin-bottom:.6rem">Current settings</div>
+    <div style="display:flex;gap:1.5rem;flex-wrap:wrap;font-size:12px;color:var(--muted)">
+      <span>Below market: <strong style="color:var(--text);font-family:var(--mono)" id="ss-threshold"></strong></span>
+      <span>Sqft tolerance: <strong style="color:var(--text);font-family:var(--mono)" id="ss-sqft"></strong></span>
+      <span>Year built: <strong style="color:var(--text);font-family:var(--mono)" id="ss-year"></strong></span>
+      <span>Radius: <strong style="color:var(--text);font-family:var(--mono)" id="ss-radius"></strong></span>
+      <span>Min comps: <strong style="color:var(--text);font-family:var(--mono)" id="ss-mincomps"></strong></span>
+      <span>Sold lookback: <strong style="color:var(--text);font-family:var(--mono)" id="ss-lookback"></strong></span>
+    </div>
+    <button class="btn btn-sm" style="margin-top:.6rem" onclick="nav('settings')">Adjust settings →</button>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div class="pg" id="pg-results">
+  <div class="ph">
+    <div><div class="pt" id="resultsTitle">Deal Results</div><div class="ps" id="resultsMeta">—</div></div>
+    <div class="brow"><button class="btn btn-sm" onclick="exportResults()">↓ Export to Excel</button><button class="btn btn-sm btn-p" onclick="nav('search')">← New search</button></div>
+  </div>
+  <div class="mg" id="resultsMetrics"></div>
+  <div class="tabs">
+    <button class="tab on" onclick="setTab('deals',this)">Deal cards</button>
+    <button class="tab" onclick="setTab('table',this)">Table view</button>
+    <button class="tab" onclick="setTab('keywords',this)">Keywords</button>
+  </div>
+  <div class="flt">
+    <select id="fSubdiv" onchange="renderResults()"><option value="all">All subdivisions</option></select>
+    <select id="fConf" onchange="renderResults()"><option value="all">All confidence</option><option value="high">High</option><option value="med">Medium</option><option value="low">Low</option></select>
+    <select id="fKw" onchange="renderResults()"><option value="all">All listings</option><option value="yes">Keywords only</option></select>
+    <select id="fAssessor" onchange="renderResults()"><option value="all">All assessed</option><option value="below85">Below 85% of assessed</option><option value="below95">Below 95% of assessed</option><option value="above110">Above assessed</option></select>
+    <input type="text" id="fSearch" placeholder="Search address or MLS#..." onkeyup="renderResults()" style="min-width:180px">
+    <select id="fVariance" onchange="renderResults()"><option value="all">Any variance</option><option value="10">10%+ below</option><option value="15">15%+ below</option><option value="20">20%+ below</option><option value="25">25%+ below</option></select>
+    <span id="filteredCount" style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-left:auto"></span>
+  </div>
+  <div id="rt-deals"></div>
+  <div id="rt-table" style="display:none"></div>
+  <div id="rt-keywords" style="display:none"></div>
+</div>
+
+<!-- SETTINGS -->
+<div class="pg" id="pg-settings">
+  <div class="ph"><div><div class="pt">Settings</div><div class="ps">Adjust scoring and matching parameters</div></div><button class="btn btn-p" onclick="saveSettings();nav('search')">Save & close</button></div>
+  <div class="card" style="margin-bottom:1rem">
+    <div class="card-t">Deal scoring</div>
+    <div class="settings-grid">
+      <div class="setting-item"><div class="setting-label">Below market to flag</div><div><span class="setting-val" id="sv-threshold">10</span><span class="setting-unit">%</span></div><input type="range" min="2" max="30" step="1" id="sl-threshold" oninput="syncSetting('threshold',this.value,'%')"><div style="font-size:10px;color:var(--muted);margin-top:3px">Flag listings below comp median by this %</div></div>
+      <div class="setting-item"><div class="setting-label">Min comps for high confidence</div><div><span class="setting-val" id="sv-mincomps">5</span><span class="setting-unit">solds</span></div><input type="range" min="1" max="15" step="1" id="sl-mincomps" oninput="syncSetting('mincomps',this.value,' solds')"><div style="font-size:10px;color:var(--muted);margin-top:3px">Fewer comps = lower confidence</div></div>
+      <div class="setting-item"><div class="setting-label">Sold lookback</div><div><span class="setting-val" id="sv-lookback">180</span><span class="setting-unit">days</span></div><input type="range" min="30" max="365" step="30" id="sl-lookback" oninput="syncSetting('lookback',this.value,' days')"><div style="font-size:10px;color:var(--muted);margin-top:3px">Solds older than this excluded</div></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:1rem">
+    <div class="card-t">Comp matching</div>
+    <div class="settings-grid">
+      <div class="setting-item"><div class="setting-label">Sqft tolerance</div><div><span class="setting-val" id="sv-sqft">20</span><span class="setting-unit">%</span></div><input type="range" min="5" max="50" step="5" id="sl-sqft" oninput="syncSetting('sqft',this.value,'%')"></div>
+      <div class="setting-item"><div class="setting-label">Year built tolerance</div><div><span class="setting-val" id="sv-year">10</span><span class="setting-unit">yrs</span></div><input type="range" min="0" max="30" step="5" id="sl-year" oninput="syncSetting('year',this.value,' yrs')"></div>
+      <div class="setting-item"><div class="setting-label">Radius (when expanding)</div><div><span class="setting-val" id="sv-radius">0.5</span><span class="setting-unit">mi</span></div><input type="range" min="0.1" max="2" step="0.1" id="sl-radius" oninput="syncSetting('radius',this.value,' mi')"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:1rem">
+    <div class="card-t">Condition keywords — found in remarks boosts deal score</div>
+    <textarea id="kwList" style="width:100%;height:80px;padding:8px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);color:var(--text);font-family:var(--mono);font-size:11px;resize:vertical">fixer,fixer upper,fixer-upper,handyman,sweat equity,as-is,as is,needs work,needs tlc,tlc,investor special,cash only,sold as is,probate,estate sale,motivated,price reduced,bring offers,all offers,below market,opportunity,potential,diamonds in the rough,project,rehab,updating needed,cosmetic,needs updating,needs repair</textarea>
+  </div>
+  <div class="card">
+    <div class="card-t">Recency weighting</div>
+    <div class="settings-grid">
+      <div class="setting-item"><div class="setting-label">Weight decay</div><div><span class="setting-val" id="sv-decay">50</span><span class="setting-unit">% at cutoff</span></div><input type="range" min="10" max="100" step="10" id="sl-decay" oninput="syncSetting('decay',this.value,'% at cutoff')"><div style="font-size:10px;color:var(--muted);margin-top:3px">100% = all solds equal weight</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- BACKUP -->
+<div class="pg" id="pg-backup">
+  <div class="ph"><div><div class="pt">Backup & restore</div><div class="ps">Data lives in localStorage — export to keep it safe</div></div></div>
+  <div class="al al-i" style="margin-bottom:1rem">Export regularly. Import the JSON file in any browser to restore everything including saved searches.</div>
+  <div class="card" style="margin-bottom:.75rem">
+    <div class="card-t">Export</div>
+    <div id="bkStats" style="font-size:12px;color:var(--muted);margin-bottom:.75rem;font-family:var(--mono)">Loading…</div>
+    <div class="brow"><button class="btn btn-p" onclick="exportBackup()">↓ Export all data (JSON)</button><button class="btn" onclick="exportResults()">↓ Export results (Excel)</button></div>
+  </div>
+  <div class="card">
+    <div class="card-t">Import backup</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <label for="impF" class="btn" style="cursor:pointer;justify-content:center;padding:10px">
+        📂 Choose backup JSON file
+      </label>
+      <input type="file" id="impF" accept=".json" style="display:none" onchange="handleImpSel(event)">
+      <div id="impLabel" style="font-size:11px;color:var(--muted);text-align:center">Select a .json file exported from this app</div>
+    </div>
+    <div id="impMsg" style="margin-top:.5rem"></div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<!-- Login modal -->
+<div class="mbg" id="mLogin"><div class="modal">
+  <div class="modal-t">Who are you? <button class="modal-close" onclick="cm('mLogin')">×</button></div>
+  <div class="fg"><label class="fl">Your name</label><input class="fi" id="lName" placeholder="e.g. Jane Agent" onkeydown="if(event.key==='Enter')saveUser()"></div>
+  <button class="btn btn-p" style="width:100%" onclick="saveUser()">Continue →</button>
+</div></div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const MN=3,UT_T=0.90,DT=0.93,ZT=1.5,VER='2.0',LS='mlsv2_'
+let cu=null,activeRows=[],soldRows=[],assessorRows=[],assessorMap={},assessorCache={}
+let lastResults=[],settings=defSettings(),currentCity='',savedSearches={}
+const mapInstances={},geocodeCache={}
+const SGID='https://services1.arcgis.com/99lidPhWCzftIe9K/ArcGIS/rest/services/Parcels_SaltLake_LIR/FeatureServer/0/query'
+
+function defSettings(){return{threshold:10,mincomps:5,lookback:180,sqft:20,year:10,radius:0.5,decay:50,keywords:'fixer,fixer upper,fixer-upper,handyman,sweat equity,as-is,as is,needs work,needs tlc,tlc,investor special,cash only,sold as is,probate,estate sale,motivated,price reduced,bring offers,all offers,below market,opportunity,potential,diamonds in the rough,project,rehab,updating needed,cosmetic,needs updating,needs repair'}}
+
+const G=id=>document.getElementById(id)
+const lsGet=k=>{try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):null}catch{return null}}
+const lsSet=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){console.warn('Storage full')}}
+const lsDel=k=>{try{localStorage.removeItem(LS+k)}catch{}}
+const cm=id=>G(id).classList.remove('on')
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+function init(){
+  cu=lsGet('user')
+  if(!cu){G('mLogin').classList.add('on');return}
+  G('susr').textContent=cu.name
+  const s=lsGet('settings');if(s)settings={...defSettings(),...s}
+  const kw=lsGet('keywords');if(kw)settings.keywords=kw
+  loadSettingsUI();updateSettingsSummary()
+  savedSearches=lsGet('savedSearches')||{}
+  currentCity=lsGet('currentCity')||''
+  if(currentCity&&G('cityName'))G('cityName').value=currentCity
+  const res=lsGet('lastResults')
+  if(res&&res.length){lastResults=rehydrate(res);showResultsBadge();populateSubdivFilter()}
+  const ar=lsGet('activeRows');if(ar&&ar.length){activeRows=ar.map(rehydrateRow);restorePreview('active')}
+  const sr=lsGet('soldRows');if(sr&&sr.length){soldRows=sr.map(rehydrateRow);restorePreview('sold')}
+  const asr=lsGet('assessorRows');if(asr&&asr.length){assessorRows=asr;buildAssessorMap();restorePreview('assessor')}
+  const asc=lsGet('assessorCache');if(asc)Object.assign(assessorCache,asc)
+  renderSavedSearchNav()
+  nav('search')
+}
+
+function rehydrateRow(r){return{...r,soldDate:r.soldDate?new Date(r.soldDate):null}}
+function rehydrate(rows){return rows.map(r=>({...r,soldDate:r.soldDate?new Date(r.soldDate):null,comps:(r.comps||[]).map(c=>({...c,soldDate:c.soldDate?new Date(c.soldDate):null}))}))}
+function serializeRows(rows){return rows.map(r=>({...r,soldDate:r.soldDate?r.soldDate.toISOString():null}))}
+function serializeResults(rows){return rows.map(r=>({...r,soldDate:r.soldDate?r.soldDate.toISOString():null,comps:(r.comps||[]).map(c=>({...c,soldDate:c.soldDate?c.soldDate.toISOString():null}))}))}
+
+function showLogin(){G('mLogin').classList.add('on')}
+function saveUser(){const n=G('lName').value.trim();if(!n)return;cu={name:n,id:'u'+Date.now()};lsSet('user',cu);G('susr').textContent=cu.name;cm('mLogin');nav('search')}
+
+function nav(p){
+  document.querySelectorAll('.pg').forEach(x=>x.classList.remove('on'))
+  document.querySelectorAll('.nv').forEach(x=>x.classList.remove('on'))
+  G('pg-'+p).classList.add('on');const ni=G('nv-'+p);if(ni)ni.classList.add('on')
+  if(p==='backup')loadBackup()
+  if(p==='results')renderResults()
+}
+
+// ── Column mapping ────────────────────────────────────────────────────────────
+const COL_MAP={
+  mls:['mls#','mls #','mlsnum','mls number','listing#','listing number'],
+  houseno:['house number'],predirectional:['pre-directional','pre directional'],
+  streetname:['street'],streettype:['street type'],postdirectional:['post-directional','post directional'],
+  city:['city'],subdivision:['subdivision','subdiv','proj/subdiv','neighborhood'],
+  status:['status','listing status'],
+  listprice:['list price','listing price','lp','price'],origprice:['original list price','orig list price'],
+  soldprice:['sold price','close price','closed price','sale price','sp'],
+  solddate:['sold date','close date','closed date','sale date'],
+  sqft:['total square feet','sqft','sq ft','square feet','total sqft','gla','living area','approx sqft'],
+  dom:['dom','days on market','days listed'],
+  beds:['total bedrooms','beds','bedrooms','br','bed rms'],baths:['total bathrooms','total full bathrooms','baths','bathrooms','ba'],
+  yearbuilt:['year built','yr built','built','eff year built'],
+  remarks:['public remarks','remarks','listing remarks'],
+  taxid:['tax id','tax_id','parcel id','serial number','parcel number'],
+  estimatedtaxes:['estimated taxes','est. taxes','est taxes','annual taxes'],
+  ns:['north-south coordinates','north-south','ns/ew'],ew:['east-west coordinates','east-west'],
+  mktvalue:['market value','mkt value','total market value','total_mkt_value','appraised value'],
+  taxablevalue:['taxable value','taxable_value','net taxable value','assessed value'],
+  landvalue:['land value','land market value','land_mkt_value'],improvvalue:['improvement value','imprv value','improvement market value'],
+  canceldate:['canceled date','cancelled date'],expiredate:['expiration date'],
+}
+
+function buildColMap(headers){
+  const lc={};headers.forEach(h=>{lc[h.toLowerCase().trim()]=h})
+  const map={}
+  for(const[key,alts]of Object.entries(COL_MAP)){for(const a of alts){if(lc[a]){map[key]=lc[a];break}}}
+  return map
+}
+
+function parseRows(csv){
+  const lines=csv.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n')
+  if(lines.length<2)return[]
+  const headers=lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,'').replace(/\r/g,''))
+  const map=buildColMap(headers)
+  const g=(row,k)=>{const c=map[k];return c?(row[c]||'').toString().trim().replace(/\r/g,''):''}
+  const pn=s=>parseFloat((s||'').toString().replace(/[$,\s%]/g,''))||0
+  const pd=s=>{if(!s)return null;const d=new Date(s);return isNaN(d)?null:d}
+  return lines.slice(1).map(line=>{
+    if(!line.trim())return null
+    const vals=[];let cur='',inQ=false
+    for(const ch of line){if(ch==='"'){inQ=!inQ}else if(ch===','&&!inQ){vals.push(cur.trim());cur=''}else cur+=ch}
+    vals.push(cur.trim())
+    const row={};headers.forEach((h,i)=>{row[h]=vals[i]||''})
+    const lp=pn(g(row,'listprice')),sp=pn(g(row,'soldprice')),sqft=pn(g(row,'sqft'))
+    const parts=[g(row,'houseno'),g(row,'predirectional'),g(row,'streetname'),g(row,'streettype'),g(row,'postdirectional')].filter(Boolean)
+    const address=parts.join(' ')||g(row,'address')||''
+    const city=g(row,'city')
+    const fullAddress=city?`${address}, ${city}`:address
+    const status=(g(row,'status')||'').toLowerCase()
+    const isSold=status.includes('sold')||status.includes('close')||status.includes('closed')
+    const isCanceled=status.includes('cancel')||status.includes('expired')||status.includes('withdraw')
+    const origPrice=pn(g(row,'origprice'))||lp
+    return{mls:g(row,'mls')||'',address:fullAddress.trim(),subdivision:(g(row,'subdivision')||'Unknown').trim(),
+      status:g(row,'status')||'',isActive:!isSold&&!isCanceled,isSold,isCanceled,
+      listPrice:lp,soldPrice:sp||null,origPrice,reduction:origPrice>lp?origPrice-lp:0,
+      reductionPct:origPrice>0&&origPrice>lp?Math.round(((origPrice-lp)/origPrice)*100):0,
+      sqft:sqft||null,ppsf:sqft>0&&lp>0?lp/sqft:null,soldPpsf:sqft>0&&sp>0?sp/sqft:null,
+      dom:pn(g(row,'dom'))||null,beds:pn(g(row,'beds'))||null,baths:pn(g(row,'baths'))||null,
+      yearBuilt:pn(g(row,'yearbuilt'))||null,remarks:g(row,'remarks')||'',
+      soldDate:pd(g(row,'solddate')),city,
+      taxId:normTaxId(g(row,'taxid')),estimatedTaxes:pn(g(row,'estimatedtaxes'))||0,
+    }
+  }).filter(r=>r&&(r.listPrice>0||r.soldPrice>0)&&r.sqft>0)
+}
+
+function parseAssessorRows(csv){
+  const lines=csv.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n')
+  if(lines.length<2)return[]
+  const headers=lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,''))
+  const map=buildColMap(headers)
+  const g=(row,k)=>{const c=map[k];return c?(row[c]||'').toString().trim():''}
+  const pn=s=>parseFloat((s||'').toString().replace(/[$,\s%]/g,''))||0
+  return lines.slice(1).map(line=>{
+    if(!line.trim())return null
+    const vals=[];let cur='',inQ=false
+    for(const ch of line){if(ch==='"'){inQ=!inQ}else if(ch===','&&!inQ){vals.push(cur.trim());cur=''}else cur+=ch}
+    vals.push(cur.trim())
+    const row={};headers.forEach((h,i)=>{row[h]=vals[i]||''})
+    const taxId=normTaxId(g(row,'taxid')),mktValue=pn(g(row,'mktvalue'))
+    if(!taxId)return null
+    return{taxId,mktValue,taxableValue:pn(g(row,'taxablevalue')),landValue:pn(g(row,'landvalue')),improvValue:pn(g(row,'improvvalue')),source:'upload',tier:1}
+  }).filter(Boolean)
+}
+
+function normTaxId(id){if(!id)return '';return id.toString().replace(/[:\s.]/g,'-').replace(/-{2,}/g,'-').trim()}
+function buildAssessorMap(){assessorMap={};assessorRows.forEach(r=>{if(r.taxId)assessorMap[r.taxId]=r})}
+function saveAssessorCache(){try{lsSet('assessorCache',assessorCache)}catch{}}
+
+// ── File handling — using input click only, no drag from desktop ──────────────
+// File loading is click-to-browse only via <label> elements.
+
+function handleFileInput(e,type){Array.from(e.target.files).forEach(f=>loadFile(f,type));e.target.value=''}
+
+function isExcel(f){return /\.xlsx?$/i.test(f.name)}
+
+function readFile(f){
+  return new Promise((res,rej)=>{
+    const r=new FileReader()
+    if(isExcel(f)){r.onload=ev=>{try{const wb=XLSX.read(ev.target.result,{type:'array',cellDates:true});res(XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{dateNF:'yyyy-mm-dd'}))}catch(e){rej(e)}};r.readAsArrayBuffer(f)}
+    else{r.onload=ev=>res(ev.target.result);r.onerror=rej;r.readAsText(f)}
+  })
+}
+
+async function loadFile(f,type){
+  try{
+    const csv=await readFile(f)
+    if(type==='assessor'){
+      const rows=parseAssessorRows(csv)
+      if(!rows.length){showError(`No assessor rows in "${f.name}"`);return}
+      assessorRows=[...assessorRows,...rows];buildAssessorMap();saveRows('assessor')
+      G('assessorCount').textContent=`(${assessorRows.length})`
+      G('dzAssessorLabel').textContent=`${assessorRows.length} parcels loaded`
+      G('assessorPreview').innerHTML=`<div style="font-size:11px;color:var(--muted);font-family:var(--mono)">✓ ${esc(f.name)}<br>With value: ${assessorRows.filter(r=>r.mktValue>0).length}/${assessorRows.length}<br><button class="btn btn-sm btn-d" onclick="clearType('assessor')" style="margin-top:4px">Clear</button></div>`
+      return
+    }
+    const rows=parseRows(csv)
+    if(!rows.length){showError(`No valid rows in "${f.name}"`);return}
+    if(type==='active'){activeRows=[...activeRows,...rows];saveRows('active');updatePreview('active',f.name)}
+    else{soldRows=[...soldRows,...rows];saveRows('sold');updatePreview('sold',f.name)}
+  }catch(e){showError(`Could not read "${f.name}": ${e.message}`)}
+}
+
+function saveRows(type){
+  try{
+    if(type==='assessor'){lsSet('assessorRows',assessorRows);return}
+    const rows=type==='active'?activeRows:soldRows
+    lsSet(type+'Rows',serializeRows(rows))
+  }catch(e){console.warn('Cache failed:',e.message)}
+}
+
+function updatePreview(type,fname){
+  const rows=type==='active'?activeRows:soldRows
+  const a=rows.filter(r=>r.isActive).length,s=rows.filter(r=>r.isSold).length,c=rows.filter(r=>r.isCanceled).length
+  const countEl=G(type==='active'?'activeCount':'soldCount')
+  countEl.textContent=`(${rows.length})`
+  G('dz'+cap(type)+'Label').textContent=`${rows.length} rows loaded`
+  G(type==='active'?'activePreview':'soldPreview').innerHTML=`<div style="font-size:11px;color:var(--muted);font-family:var(--mono);line-height:1.8">✓ ${esc(fname)}<br>${type==='active'?`Active: <strong style="color:var(--green)">${a}</strong>`:`Sold: <strong style="color:var(--green)">${s}</strong> · Canceled: <strong style="color:var(--amber)">${c}</strong>`}<br>Sqft: ${rows.filter(r=>r.sqft).length}/${rows.length}<br><button class="btn btn-sm btn-d" onclick="clearType('${type}')" style="margin-top:4px">Clear</button></div>`
+}
+
+function restorePreview(type){
+  if(type==='assessor'){
+    G('assessorCount').textContent=`(${assessorRows.length})`;G('dzAssessorLabel').textContent=`${assessorRows.length} parcels restored`
+    G('assessorPreview').innerHTML=`<div style="font-size:11px;color:var(--muted);font-family:var(--mono)">✓ Restored from last session<br><button class="btn btn-sm btn-d" onclick="clearType('assessor')" style="margin-top:4px">Clear</button></div>`
+    return
+  }
+  const rows=type==='active'?activeRows:soldRows
+  const a=rows.filter(r=>r.isActive).length,s=rows.filter(r=>r.isSold).length,c=rows.filter(r=>r.isCanceled).length
+  G(type==='active'?'activeCount':'soldCount').textContent=`(${rows.length})`
+  G('dz'+cap(type)+'Label').textContent=`${rows.length} rows restored`
+  G(type==='active'?'activePreview':'soldPreview').innerHTML=`<div style="font-size:11px;color:var(--muted);font-family:var(--mono);line-height:1.8"><strong style="color:var(--green)">✓ Restored</strong><br>${type==='active'?`Active: <strong style="color:var(--green)">${a}</strong>`:`Sold: <strong style="color:var(--green)">${s}</strong> · Canceled: <strong style="color:var(--amber)">${c}</strong>`}<br><button class="btn btn-sm btn-d" onclick="clearType('${type}')" style="margin-top:4px">Clear & re-upload</button></div>`
+}
+
+function clearAll(){
+  activeRows=[];soldRows=[];assessorRows=[];assessorMap={}
+  lsDel('activeRows');lsDel('soldRows');lsDel('assessorRows');lsDel('lastResults');lsDel('assessorCache');assessorCache={}
+  lastResults=[];currentCity='';G('resultsBadge').style.display='none'
+  ;['Active','Sold','Assessor'].forEach(t=>{
+    const lo=t.toLowerCase(),id='dz'+t+'Label'
+    if(G(id))G(id).textContent=t==='Assessor'?'Drop or click — optional':`Drop or click to load ${lo}s`
+    if(G(lo+'Count'))G(lo+'Count').textContent=''
+    if(G(lo+'Preview'))G(lo+'Preview').innerHTML=''
+  })
+}
+
+function clearType(type){
+  if(type==='active'){activeRows=[];lsDel('activeRows');G('activePreview').innerHTML='';G('activeCount').textContent='';G('dzActiveLabel').textContent='Drop or click to load actives'}
+  else if(type==='sold'){soldRows=[];lsDel('soldRows');G('soldPreview').innerHTML='';G('soldCount').textContent='';G('dzSoldLabel').textContent='Drop or click to load solds'}
+  else if(type==='assessor'){assessorRows=[];assessorMap={};lsDel('assessorRows');G('assessorPreview').innerHTML='';G('assessorCount').textContent='';G('dzAssessorLabel').textContent='Drop or click — optional'}
+}
+
+// File loading handled via <label for=...> clicks — no drag and drop needed
+
+// ── Assessor API ──────────────────────────────────────────────────────────────
+async function fetchAssessorData(taxId){
+  if(!taxId)return null
+  const id=normTaxId(taxId)
+  if(assessorMap[id])return{...assessorMap[id],tier:1}
+  if(assessorCache[id])return assessorCache[id]
+  for(const v of[id,id.replace(/-/g,'')]){
+    try{
+      const p=new URLSearchParams({where:`PARCEL_ID = '${v}'`,outFields:'PARCEL_ID,TOTAL_MKT_VALUE,LAND_MKT_VALUE,IMPRV_MKT_VALUE,TAXABLE_VAL,TAX_EXMPT_VAL',returnGeometry:'false',f:'json'})
+      const res=await fetch(`${SGID}?${p}`)
+      if(!res.ok)continue
+      const data=await res.json()
+      if(data.features&&data.features.length){
+        const a=data.features[0].attributes
+        const r={taxId:id,mktValue:a.TOTAL_MKT_VALUE||0,landValue:a.LAND_MKT_VALUE||0,improvValue:a.IMPRV_MKT_VALUE||0,taxableValue:a.TAXABLE_VAL||0,taxExempt:a.TAX_EXMPT_VAL||0,source:'sgid',tier:2}
+        assessorCache[id]=r;saveAssessorCache();return r
+      }
+    }catch{}
+  }
+  return null
+}
+
+function assessorPanel(data,listing){
+  const lp=listing.listPrice||0
+  if(!data){
+    const et=listing.estimatedTaxes||0
+    return`<div style="font-size:11px;color:var(--muted)">Fetching from SGID API…<br>Tax ID: <span style="font-family:var(--mono)">${esc(listing.taxId||'—')}</span>${et?`<br>MLS est. taxes: $${et.toLocaleString()}/yr`:''}</div>`
+  }
+  const mv=data.mktValue||0,tv=data.taxableValue||0,lv=data.landValue||0,iv=data.improvValue||0
+  const ratio=mv>0?Math.round((lp/mv)*100):null
+  const rc=ratio===null?'var(--muted)':ratio<85?'var(--green)':ratio<95?'var(--amber)':ratio>110?'var(--red)':'var(--muted)'
+  const badge=G('ab-'+listing.mls)
+  if(badge&&ratio!==null){badge.textContent=`Assessed $${mv.toLocaleString()} · ${ratio}% of assessed`;badge.style.color=rc}
+  const src=data.tier===1?'<span class="tag tag-s">uploaded</span>':'<span class="tag tag-i">SGID API</span>'
+  return`<div style="font-size:11px;line-height:1.9">
+    <div style="display:flex;justify-content:space-between;margin-bottom:.4rem"><span style="font-size:10px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em">Assessor</span>${src}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
+      <div>Market value<br><strong style="color:var(--text);font-size:13px">$${mv.toLocaleString()}</strong></div>
+      <div>Taxable value<br><strong style="color:var(--text);font-size:13px">$${tv.toLocaleString()}</strong></div>
+      <div>Land<br><strong style="color:var(--text)">$${lv.toLocaleString()}</strong></div>
+      <div>Improvements<br><strong style="color:var(--text)">$${iv.toLocaleString()}</strong></div>
+    </div>
+    ${ratio!==null?`<div style="margin-top:.5rem;padding:.4rem .6rem;background:var(--surface2);border-radius:var(--r);border-left:3px solid ${rc}"><div style="font-size:12px;font-weight:600;color:${rc}">List is ${ratio}% of assessed</div><div style="font-size:10px;color:var(--muted)">${ratio<85?'Well below assessed — strong signal':ratio<95?'Below assessed':ratio>110?'Above assessed':'Near assessed'}</div></div>`:''}
+    ${data.taxExempt>0?`<div style="font-size:10px;color:var(--amber);margin-top:3px">Tax exempt: $${data.taxExempt.toLocaleString()}</div>`:''}
+  </div>`
+}
+
+// ── Map provider ─────────────────────────────────────────────────────────────
+// To switch to Google Maps:
+// 1. Get an API key from https://console.cloud.google.com (enable Maps JS API + Geocoding API)
+// 2. Set GOOGLE_MAPS_API_KEY below
+// 3. Set USE_GOOGLE_MAPS = true
+// 4. Add this script tag to <head>:
+//    [script src="https://maps.googleapis.com/maps/api/js?key=YOUR_KEY&libraries=marker"][/script]
+// The initDealMap and geocodeAddress functions below will automatically
+// switch to Google Maps when USE_GOOGLE_MAPS is true.
+const USE_GOOGLE_MAPS = false
+const GOOGLE_MAPS_API_KEY = '' // add your key here when ready
+
+// ── Geocoding ─────────────────────────────────────────────────────────────────
+async function geocodeAddressGoogle(address){
+  if(!GOOGLE_MAPS_API_KEY||!address)return null
+  const key=address.toLowerCase().trim()
+  if(geocodeCache[key])return geocodeCache[key]
+  try{
+    const res=await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address+', Utah, USA')}&key=${GOOGLE_MAPS_API_KEY}`)
+    const data=await res.json()
+    if(data.status==='OK'&&data.results[0]){
+      const loc=data.results[0].geometry.location
+      const ll=[loc.lat,loc.lng]
+      geocodeCache[key]=ll;return ll
+    }
+  }catch{}
+  return null
+}
+
+async function geocodeAddress(address){
+  if(USE_GOOGLE_MAPS&&GOOGLE_MAPS_API_KEY)return geocodeAddressGoogle(address)
+  if(!address)return null
+  if(!address)return null
+  const key=address.toLowerCase().trim()
+  if(geocodeCache[key])return geocodeCache[key]
+  const vbox='-112.1,40.4,-111.6,40.9'
+  const CX=40.60,CY=-111.85
+  for(const q of[`${address}, Utah, USA`,`${address}, UT`]){
+    try{
+      const res=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=3&countrycodes=us&viewbox=${vbox}&bounded=1`,{headers:{'Accept-Language':'en','User-Agent':'MLS-Deal-Finder/2.0'}})
+      if(!res.ok)continue
+      const data=await res.json()
+      if(data&&data.length){
+        const best=data.sort((a,b)=>(Math.abs(parseFloat(a.lat)-CX)+Math.abs(parseFloat(a.lon)-CY))-(Math.abs(parseFloat(b.lat)-CX)+Math.abs(parseFloat(b.lon)-CY)))[0]
+        const lat=parseFloat(best.lat),lng=parseFloat(best.lon)
+        if(lat<40.3||lat>41.0||lng<-112.2||lng>-111.5)continue
+        const ll=[lat,lng];geocodeCache[key]=ll;return ll
+      }
+    }catch{}
+  }
+  return null
+}
+
+async function initDealMapGoogle(result){
+  // Google Maps implementation — activated when USE_GOOGLE_MAPS=true and API key set
+  const mapId='map-'+result.mls,el=G(mapId)
+  if(!el||mapInstances[result.mls])return
+  el.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:8px;color:var(--muted);font-size:12px;font-family:var(--mono)"><div style="width:18px;height:18px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite"></div>Locating…</div>`
+  const subjectLL=await geocodeAddressGoogle(result.address)
+  if(!subjectLL){el.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:12px">Could not geocode address</div>';return}
+  el.innerHTML=''
+  const map=new google.maps.Map(el,{center:{lat:subjectLL[0],lng:subjectLL[1]},zoom:15,mapId:'DEMO_MAP_ID',disableDefaultUI:false})
+  mapInstances[result.mls]=map
+  // Subject marker
+  new google.maps.marker.AdvancedMarkerElement({map,position:{lat:subjectLL[0],lng:subjectLL[1]},title:result.address,content:Object.assign(document.createElement('div'),{innerHTML:'🏠',style:'font-size:24px'})})
+  const bounds=new google.maps.LatLngBounds()
+  bounds.extend({lat:subjectLL[0],lng:subjectLL[1]})
+  // Comp markers
+  for(let i=0;i<result.comps.length;i++){
+    await new Promise(r=>setTimeout(r,i===0?300:200))
+    const ll=await geocodeAddressGoogle(result.comps[i].address)
+    if(!ll)continue
+    const pin=Object.assign(document.createElement('div'),{innerHTML:`<div style="width:22px;height:22px;background:#5b9cf6;border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff">${i+1}</div>`})
+    new google.maps.marker.AdvancedMarkerElement({map,position:{lat:ll[0],lng:ll[1]},content:pin})
+    bounds.extend({lat:ll[0],lng:ll[1]})
+  }
+  map.fitBounds(bounds,{padding:50})
+}
+
+async function initDealMap(result){
+  if(USE_GOOGLE_MAPS&&GOOGLE_MAPS_API_KEY&&typeof google!=='undefined')return initDealMapGoogle(result)
+  const mapId='map-'+result.mls,el=G(mapId)
+  if(!el||mapInstances[result.mls])return
+  el.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:8px;color:var(--muted);font-size:12px;font-family:var(--mono)"><div style="width:18px;height:18px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite"></div>Locating…</div>`
+  const subjectLL=await geocodeAddress(result.address)
+  const centerLL=subjectLL||[40.5718,-111.7994]
+  el.innerHTML='';el.style.background=''
+  const map=L.map(mapId,{zoomControl:true,scrollWheelZoom:false}).setView(centerLL,15)
+  mapInstances[result.mls]=map
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map)
+  const sIcon=L.divIcon({html:`<div style="width:30px;height:30px;background:#3ecf8e;border:2.5px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.5)"><div style="transform:rotate(45deg);text-align:center;line-height:25px;font-size:14px">🏠</div></div>`,iconSize:[30,30],iconAnchor:[15,30],className:''})
+  const sMarker=L.marker(centerLL,{icon:sIcon,zIndexOffset:1000}).addTo(map).bindPopup(`<strong>${result.address}</strong><br>$${result.listPrice.toLocaleString()} · $${Math.round(result.ppsf)}/sqft<br><span style="color:#e8a838;font-weight:600">${result.variance}% below comps</span>`)
+  const allM=[sMarker]
+  for(let i=0;i<result.comps.length;i++){
+    await new Promise(r=>setTimeout(r,i===0?300:1100))
+    const c=result.comps[i],ll=await geocodeAddress(c.address)
+    if(!ll)continue
+    const icon=L.divIcon({html:`<div style="width:22px;height:22px;background:#5b9cf6;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff">${i+1}</div>`,iconSize:[22,22],iconAnchor:[11,11],className:''})
+    const m=L.marker(ll,{icon}).addTo(map).bindPopup(`<strong>${c.address||'Comp '+(i+1)}</strong><br>Sold: $${c.soldPrice?c.soldPrice.toLocaleString():'?'}<br>$${c.soldPpsf?Math.round(c.soldPpsf):'?'}/sqft · ${c.soldDate?c.soldDate.toLocaleDateString():'?'}`)
+    allM.push(m);if(allM.length>1)map.fitBounds(L.featureGroup(allM).getBounds().pad(0.25))
+  }
+  const leg=L.control({position:'bottomleft'});leg.onAdd=()=>{const d=L.DomUtil.create('div','map-legend');d.innerHTML='<div class="map-legend-item"><div class="map-dot" style="background:#3ecf8e"></div>Subject</div><div class="map-legend-item"><div class="map-dot" style="background:#5b9cf6"></div>Comp</div>';return d};leg.addTo(map)
+}
+
+// ── Distance (Utah grid) ──────────────────────────────────────────────────────
+function gridDist(r1,r2){
+  if(!r1.nsCoord||!r2.nsCoord||!r1.ewCoord||!r2.ewCoord)return null
+  return Math.sqrt(((r1.nsCoord-r2.nsCoord)/100)**2+((r1.ewCoord-r2.ewCoord)/100)**2)*0.05
+}
+
+// ── Keyword detection ─────────────────────────────────────────────────────────
+function detectKW(remarks,kwStr){
+  if(!remarks)return[]
+  const kws=kwStr.split(',').map(k=>k.trim().toLowerCase()).filter(Boolean)
+  const r=remarks.toLowerCase()
+  return kws.filter(k=>r.includes(k))
+}
+
+// ── Comp matching ─────────────────────────────────────────────────────────────
+function findComps(listing,allSolds,cfg){
+  const cutoff=new Date(Date.now()-cfg.lookback*86400000)
+  const cands=allSolds.filter(s=>{
+    if(!s.isSold||!s.soldDate||s.soldDate<cutoff||!s.sqft||!listing.sqft)return false
+    if(Math.abs(s.sqft-listing.sqft)/listing.sqft>cfg.sqft/100)return false
+    if(cfg.year>0&&listing.yearBuilt&&s.yearBuilt&&Math.abs(s.yearBuilt-listing.yearBuilt)>cfg.year)return false
+    return true
+  })
+  const sub=cands.filter(s=>s.subdivision.toLowerCase().trim()===listing.subdivision.toLowerCase().trim())
+  let rad=[]
+  if(sub.length<cfg.mincomps){
+    rad=cands.filter(s=>{
+      if(s.subdivision.toLowerCase().trim()===listing.subdivision.toLowerCase().trim())return false
+      const d=gridDist(listing,s);return d!==null&&d<=cfg.radius
+    })
+  }
+  const comps=[...sub,...rad].sort((a,b)=>(b.soldDate||0)-(a.soldDate||0))
+  return{comps:comps.slice(0,8),scope:sub.length>=cfg.mincomps?'subdivision':rad.length>0?'radius':'global',subdivCount:sub.length,radiusCount:rad.length}
+}
+
+function weightedPpsf(comps,lookback,decay){
+  if(!comps.length)return null
+  const now=Date.now(),maxAge=lookback*86400000,minW=decay/100
+  const w=comps.filter(c=>c.soldPpsf>0).map(c=>{const age=c.soldDate?now-c.soldDate.getTime():maxAge;return{ppsf:c.soldPpsf,w:1-Math.min(age/maxAge,1)*(1-minW)}})
+  if(!w.length)return null
+  const total=w.reduce((s,x)=>s+x.w,0)
+  w.sort((a,b)=>a.ppsf-b.ppsf)
+  let cum=0;for(const x of w){cum+=x.w;if(cum>=total/2)return Math.round(x.ppsf)}
+  return Math.round(w[w.length-1].ppsf)
+}
+
+function conf(n,scope,min){return n>=min&&scope==='subdivision'?'high':n>=3?'med':'low'}
+
+// ── Engine ────────────────────────────────────────────────────────────────────
+function runEngine(actives,solds,cfg,keywords){
+  const results=[]
+  for(const l of actives){
+    if(!l.isActive||!l.ppsf||!l.sqft)continue
+    const{comps,scope,subdivCount,radiusCount}=findComps(l,solds,cfg)
+    if(!comps.length)continue
+    const med=weightedPpsf(comps,cfg.lookback,cfg.decay);if(!med)continue
+    const variance=Math.round(((l.ppsf-med)/med)*100)
+    if(variance>-cfg.threshold)continue
+    const c=conf(comps.length,scope,cfg.mincomps)
+    const kws=detectKW(l.remarks,keywords)
+    const priceGap=Math.round((med-l.ppsf)*l.sqft)
+    results.push({...l,comps,scope,subdivCount,radiusCount,medianPpsf:med,variance,conf:c,kws,priceGap,
+      dealScore:Math.min(100,Math.round(Math.abs(variance)*2+(kws.length>0?15:0)+(l.reductionPct>0?10:0)+(c==='high'?10:c==='med'?5:0)+(l.dom>60?5:0)))
+    })
+  }
+  return results.sort((a,b)=>b.dealScore-a.dealScore)
+}
+
+// ── Run search ────────────────────────────────────────────────────────────────
+async function runSearch(){
+  if(!cu){G('mLogin').classList.add('on');return}
+  if(!activeRows.length){showError('Load at least one actives file first');return}
+  if(!soldRows.length){showError('Load at least one solds file first');return}
+  const city=(G('cityName').value||'').trim()
+  if(!city){showError('Enter a search name / city first');return}
+  G('searchError').style.display='none';G('runBtn').textContent='Running…';G('runBtn').disabled=true
+  await new Promise(r=>setTimeout(r,20))
+  saveSettings()
+  const cfg={threshold:+G('sl-threshold').value,mincomps:+G('sl-mincomps').value,lookback:+G('sl-lookback').value,sqft:+G('sl-sqft').value,year:+G('sl-year').value,radius:+G('sl-radius').value,decay:+G('sl-decay').value}
+  lastResults=runEngine(activeRows,soldRows,cfg,G('kwList').value)
+  currentCity=city;lsSet('currentCity',city)
+  const ser=serializeResults(lastResults)
+  savedSearches[city]={city,runAt:Date.now(),dealCount:lastResults.length,activeCount:activeRows.length,soldCount:soldRows.length,cfg,results:ser}
+  lsSet('savedSearches',savedSearches);lsSet('lastResults',ser)
+  G('runBtn').textContent='▶ Run deal finder';G('runBtn').disabled=false
+  showResultsBadge();populateSubdivFilter();renderSavedSearchNav();nav('results')
+}
+
+function showError(msg){G('searchError').style.display='';G('searchError').textContent=msg}
+function showResultsBadge(){if(lastResults.length){G('resultsBadge').style.display='';G('resultsBadge').textContent=lastResults.length}else G('resultsBadge').style.display='none'}
+
+function loadSavedSearch(city){
+  const s=savedSearches[city];if(!s)return
+  currentCity=city;lastResults=rehydrate(s.results)
+  lsSet('lastResults',s.results);lsSet('currentCity',city)
+  showResultsBadge();populateSubdivFilter();renderSavedSearchNav();nav('results')
+}
+function deleteSavedSearch(city,e){
+  e.stopPropagation();if(!confirm(`Delete "${city}"?`))return
+  delete savedSearches[city];lsSet('savedSearches',savedSearches)
+  if(currentCity===city){currentCity='';lastResults=[];lsDel('lastResults');lsDel('currentCity');G('resultsBadge').style.display='none'}
+  renderSavedSearchNav()
+}
+function rerunSearch(city,e){
+  e.stopPropagation()
+  if(!activeRows.length||!soldRows.length){alert('Load active and sold files first, then re-run.');nav('search');return}
+  G('cityName').value=city
+  nav('search')
+  setTimeout(runSearch,100)
+}
+function renderSavedSearchNav(){
+  const el=G('savedSearchNav');if(!el)return
+  const cities=Object.keys(savedSearches).sort()
+  if(!cities.length){el.innerHTML='<div style="font-size:11px;color:var(--faint);padding:2px 16px">No saved searches yet</div>';return}
+  el.innerHTML=cities.map(c=>{const s=savedSearches[c],isA=c===currentCity;return`<div class="saved-search ${isA?'active-search':''}" onclick="loadSavedSearch('${esc(c)}')"><span style="font-size:13px;flex-shrink:0">${isA?'📍':'📌'}</span><div style="flex:1;overflow:hidden"><div class="saved-search-name">${esc(c)}</div><div class="saved-search-meta">${s.dealCount} deals · ${ago(s.runAt)}</div></div><button title="Re-run with current files" onclick="rerunSearch('${esc(c)}',event)" style="font-size:11px;opacity:0;padding:0 3px;background:none;border:none;cursor:pointer;color:var(--accent)" class="ss-rerun">↺</button><button class="saved-search-del" onclick="deleteSavedSearch('${esc(c)}',event)">✕</button></div>`}).join('')
+}
+
+// ── Results rendering ─────────────────────────────────────────────────────────
+let currentTab='deals'
+function setTab(t,btn){currentTab=t;document.querySelectorAll('.tabs .tab').forEach(x=>x.classList.remove('on'));btn.classList.add('on');['deals','table','keywords'].forEach(x=>{G('rt-'+x).style.display=x===t?'':'none'});renderResults()}
+function filteredResults(){
+  const sd=G('fSubdiv').value,cf=G('fConf').value,kf=G('fKw').value,af=G('fAssessor')?G('fAssessor').value:'all',q=(G('fSearch').value||'').toLowerCase()
+  return lastResults.filter(r=>{
+    if(sd!=='all'&&r.subdivision!==sd)return false
+    if(cf!=='all'&&r.conf!==cf)return false
+    if(kf==='yes'&&!r.kws.length)return false
+    if(q&&!r.address.toLowerCase().includes(q)&&!r.mls.toLowerCase().includes(q))return false
+    const vf=G('fVariance')?G('fVariance').value:'all'
+    if(vf!=='all'&&Math.abs(r.variance)<parseInt(vf))return false
+    if(af!=='all'){
+      const ad=r.taxId?assessorMap[normTaxId(r.taxId)]||assessorCache[normTaxId(r.taxId)]||null:null
+      const ratio=ad&&ad.mktValue>0?Math.round((r.listPrice/ad.mktValue)*100):null
+      if(af==='below85'&&(ratio===null||ratio>=85))return false
+      if(af==='below95'&&(ratio===null||ratio>=95))return false
+      if(af==='above110'&&(ratio===null||ratio<=110))return false
+    }
+    return true
+  })
+}
+function renderResults(){
+  const rows=filteredResults()
+  G('filteredCount').textContent=`${rows.length} results`
+  if(G('resultsTitle'))G('resultsTitle').textContent=currentCity?`${currentCity} — Deals`:'Deal Results'
+  const sc=savedSearches[currentCity]
+  G('resultsMeta').textContent=`${lastResults.length} deals · ${sc?sc.activeCount+' actives · '+sc.soldCount+' solds · run '+ago(sc.runAt):activeRows.length+' actives · '+soldRows.length+' solds'}`
+  G('resultsMetrics').innerHTML=[{l:'Deals found',v:lastResults.length,c:'var(--green)'},{l:'High confidence',v:lastResults.filter(r=>r.conf==='high').length,c:'var(--green)'},{l:'Avg below market',v:(lastResults.length?Math.round(lastResults.reduce((s,r)=>s+Math.abs(r.variance),0)/lastResults.length):0)+'%',c:'var(--amber)'},{l:'Keywords found',v:lastResults.filter(r=>r.kws.length>0).length,c:'var(--amber)'},{l:'Avg price gap',v:lastResults.length?'$'+Math.round(lastResults.reduce((s,r)=>s+r.priceGap,0)/lastResults.length).toLocaleString():'—',c:'var(--blue)'}].map(m=>`<div class="mc"><div class="ml">${m.l}</div><div class="mv" style="color:${m.c}">${m.v}</div></div>`).join('')
+  if(currentTab==='deals')renderDealCards(rows)
+  if(currentTab==='table')renderTable(rows)
+  if(currentTab==='keywords')renderKeywords(rows)
+}
+function renderDealCards(rows){
+  const el=G('rt-deals')
+  if(!rows.length){el.innerHTML='<div class="empty"><span class="empty-icon">🏠</span><div class="empty-t">No deals match filters</div></div>';return}
+  el.innerHTML=rows.map(r=>{
+    const vc=Math.abs(r.variance)>=20?'var(--green)':Math.abs(r.variance)>=10?'var(--amber)':'var(--muted)'
+    const cc=r.conf==='high'?'tag-s':r.conf==='med'?'tag-w':'tag-d'
+    const cl=r.conf==='high'?'High confidence':r.conf==='med'?'Medium confidence':'Low confidence'
+    const kw=r.kws.map(k=>`<span class="kw-badge">🔑 ${esc(k)}</span>`).join('')
+    const rb=r.reductionPct>0?`<span class="tag tag-w">↓ ${r.reductionPct}% reduction</span>`:''
+    const sb=r.scope==='subdivision'?`<span class="tag tag-a">subdiv (${r.subdivCount})</span>`:r.scope==='radius'?`<span class="tag tag-i">radius (${r.radiusCount})</span>`:`<span class="tag tag-n">global</span>`
+    const ch=r.comps.slice(0,6).map((c,i)=>`<div class="comp-item"><div class="comp-addr" title="${esc(c.address||'')}">${esc(c.address||'—')}</div><div class="comp-detail">Sold: $${c.soldPrice?c.soldPrice.toLocaleString():'?'}<br>$${c.soldPpsf?Math.round(c.soldPpsf):'?'}/sqft · ${c.sqft?c.sqft.toLocaleString():'?'} sqft<br>${c.soldDate?c.soldDate.toLocaleDateString():'?'} · built ${c.yearBuilt||'?'}</div></div>`).join('')
+    return`<div class="deal-card" id="dc-${esc(r.mls)}">
+      <div class="deal-card-header" onclick="toggleCard('dc-${esc(r.mls)}')">
+        <div style="flex:1">
+          <div class="deal-address">${esc(r.address)} <span class="tag tag-n" style="font-size:10px">${esc(r.subdivision)}</span></div>
+          <div class="deal-sub">MLS# ${esc(r.mls)} · ${r.beds||'?'} bed · ${r.baths||'?'} bath · ${r.sqft?r.sqft.toLocaleString():'?'} sqft · built ${r.yearBuilt||'?'} · DOM ${r.dom||'?'}</div>
+          <div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">${sb} ${rb} <span class="tag ${cc}">${cl}</span> ${kw}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;margin-left:1rem">
+          <div class="deal-price">$${r.listPrice.toLocaleString()}</div>
+          <div class="deal-ppsf">$${Math.round(r.ppsf)}/sqft · comp median $${r.medianPpsf}/sqft</div>
+          <div id="ab-${esc(r.mls)}" style="font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:2px"></div>
+          <div style="margin-top:4px"><div class="var-bar-wrap"><div class="var-bar-bg"><div class="var-bar-fill" style="width:${Math.min(100,Math.abs(r.variance)*3)}%;background:${vc}"></div></div><span class="var-pct" style="color:${vc}">${r.variance}%</span></div>
+          <div style="font-size:10px;color:var(--muted);font-family:var(--mono)">~$${r.priceGap.toLocaleString()} below comps · score ${r.dealScore}</div></div>
+        </div>
+      </div>
+      <div class="deal-card-body">
+        ${r.reductionPct>0?`<div style="font-size:12px;color:var(--amber);margin-bottom:.6rem;font-family:var(--mono)">⬇ Reduced from $${r.origPrice.toLocaleString()} (−$${r.reduction.toLocaleString()}, −${r.reductionPct}%)</div>`:''}
+        ${r.remarks?`<div style="font-size:12px;color:var(--muted);margin-bottom:.75rem;font-style:italic;line-height:1.6;max-height:80px;overflow-y:auto">"${esc(r.remarks)}"</div>`:''}
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;align-items:start">
+          <div><div style="font-size:11px;font-weight:500;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.5rem">Comps (${r.scope})</div><div class="comp-grid" style="grid-template-columns:1fr">${ch}</div></div>
+          <div><div style="font-size:11px;font-weight:500;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.5rem">Assessor</div><div id="ap-${esc(r.mls)}" style="font-size:11px;color:var(--muted)">—</div></div>
+          <div><div style="font-size:11px;font-weight:500;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.5rem">Map</div><div class="deal-map" id="map-${esc(r.mls)}"></div></div>
+        </div>
+      </div>
+    </div>`
+  }).join('')
+}
+function toggleCard(id){
+  const el=G(id);if(!el)return
+  const wasOpen=el.classList.contains('open')
+  el.classList.toggle('open')
+  if(!wasOpen){
+    const mls=id.replace('dc-',''),r=lastResults.find(x=>x.mls===mls)
+    if(r){setTimeout(()=>initDealMap(r),50);loadAssessorPanel(r)}
+  }
+}
+async function loadAssessorPanel(r){
+  const el=G('ap-'+r.mls);if(!el||el.dataset.loaded)return
+  el.dataset.loaded='1'
+  el.innerHTML=assessorPanel(null,r)
+  const data=await fetchAssessorData(r.taxId)
+  el.innerHTML=assessorPanel(data,r)
+}
+function renderTable(rows){
+  const el=G('rt-table')
+  if(!rows.length){el.innerHTML='<div class="empty"><span class="empty-icon">📋</span><div class="empty-t">No deals match filters</div></div>';return}
+  el.innerHTML=`<div class="tw"><table>
+    <colgroup><col style="width:70px"><col style="width:140px"><col style="width:95px"><col style="width:80px"><col style="width:62px"><col style="width:62px"><col style="width:55px"><col style="width:42px"><col style="width:50px"><col style="width:58px"><col style="width:80px"><col style="width:80px"><col style="width:52px"><col style="width:68px"></colgroup>
+    <thead><tr>${['MLS#','Address','Subdivision','List Price','$/sqft','Comp $/sqft','Variance','DOM','Beds','Sqft','Assessed','List/Assessed','Comps','Score'].map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r=>{const vc=Math.abs(r.variance)>=20?'var(--green)':Math.abs(r.variance)>=10?'var(--amber)':'var(--muted)';
+        const ad=r.taxId?assessorMap[normTaxId(r.taxId)]||assessorCache[normTaxId(r.taxId)]||null:null
+        const ratio=ad&&ad.mktValue>0?Math.round((r.listPrice/ad.mktValue)*100):null
+        const rc=ratio===null?'var(--muted)':ratio<85?'var(--green)':ratio<95?'var(--amber)':ratio>110?'var(--red)':'var(--muted)'
+        return`<tr class="deal-row" onclick="jumpToCard('${esc(r.mls)}')"><td style="font-family:var(--mono);font-size:10px;color:var(--muted)">${esc(r.mls)}</td><td title="${esc(r.address)}">${esc(r.address)}</td><td style="font-size:11px;color:var(--muted)">${esc(r.subdivision)}</td><td style="font-family:var(--mono)">$${r.listPrice.toLocaleString()}</td><td style="font-family:var(--mono);color:${vc}">$${Math.round(r.ppsf)}</td><td style="font-family:var(--mono)">$${r.medianPpsf}</td><td style="font-family:var(--mono);font-weight:600;color:${vc}">${r.variance}%</td><td style="font-family:var(--mono)">${r.dom||'—'}</td><td style="font-family:var(--mono)">${r.beds||'—'}</td><td style="font-family:var(--mono)">${r.sqft?r.sqft.toLocaleString():'—'}</td><td style="font-family:var(--mono);color:var(--text);font-size:10px">${ad?'$'+ad.mktValue.toLocaleString():'—'}</td><td style="font-family:var(--mono);font-weight:600;color:${rc}">${ratio!==null?ratio+'%':'—'}</td><td style="font-family:var(--mono);color:${r.conf==='high'?'var(--green)':r.conf==='med'?'var(--amber)':'var(--red)'}">${r.comps.length} ${r.conf}</td><td><div style="font-size:11px;font-weight:600;color:${r.dealScore>=60?'var(--green)':r.dealScore>=30?'var(--amber)':'var(--muted)'}">${r.dealScore}</div><div class="sb"><div class="sf" style="width:${r.dealScore}%;background:${r.dealScore>=60?'var(--green)':r.dealScore>=30?'var(--amber)':'var(--faint)'}"></div></div></td></tr>`}).join('')}</tbody></table></div>`
+}
+function renderKeywords(rows){
+  const el=G('rt-keywords'),kw=rows.filter(r=>r.kws.length>0)
+  if(!kw.length){el.innerHTML='<div class="empty"><span class="empty-icon">🔑</span><div class="empty-t">No keyword matches</div></div>';return}
+  el.innerHTML=kw.map(r=>`<div class="card" style="margin-bottom:.6rem"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.6rem"><div><div style="font-size:13px;font-weight:500">${esc(r.address)} <span class="tag tag-n">${esc(r.subdivision)}</span></div><div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px">MLS# ${esc(r.mls)} · $${r.listPrice.toLocaleString()} · ${r.variance}% below comps</div></div><div>${r.kws.map(k=>`<span class="kw-badge">🔑 ${esc(k)}</span>`).join('')}</div></div><div style="font-size:12px;color:var(--muted);font-style:italic;line-height:1.6;border-left:2px solid var(--amber);padding-left:.75rem">"${esc(r.remarks)}"</div></div>`).join('')
+}
+function jumpToCard(mls){setTab('deals',document.querySelector('.tabs .tab'));setTimeout(()=>{const el=G('dc-'+mls);if(el){el.classList.add('open');el.scrollIntoView({behavior:'smooth',block:'start'});const r=lastResults.find(x=>x.mls===mls);if(r){setTimeout(()=>initDealMap(r),50);loadAssessorPanel(r)}}},100)}
+function populateSubdivFilter(){const s=[...new Set(lastResults.map(r=>r.subdivision))].sort();G('fSubdiv').innerHTML='<option value="all">All subdivisions</option>'+s.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+function syncSetting(k,v,u){G('sv-'+k).textContent=v;updateSettingsSummary()}
+function loadSettingsUI(){const s=settings;[['threshold',s.threshold],['mincomps',s.mincomps],['lookback',s.lookback],['sqft',s.sqft],['year',s.year],['radius',s.radius],['decay',s.decay]].forEach(([k,v])=>{const sl=G('sl-'+k);if(sl)sl.value=v;const sv=G('sv-'+k);if(sv)sv.textContent=v});if(G('kwList'))G('kwList').value=settings.keywords||defSettings().keywords}
+function saveSettings(){settings={threshold:+G('sl-threshold').value,mincomps:+G('sl-mincomps').value,lookback:+G('sl-lookback').value,sqft:+G('sl-sqft').value,year:+G('sl-year').value,radius:+G('sl-radius').value,decay:+G('sl-decay').value,keywords:G('kwList').value};lsSet('settings',settings);lsSet('keywords',settings.keywords);updateSettingsSummary()}
+function updateSettingsSummary(){const v=k=>G('sl-'+k)?G('sl-'+k).value:settings[k];G('ss-threshold').textContent=v('threshold')+'%';G('ss-sqft').textContent='±'+v('sqft')+'%';G('ss-year').textContent='±'+v('year')+' yrs';G('ss-radius').textContent=v('radius')+' mi';G('ss-mincomps').textContent=v('mincomps')+' solds';G('ss-lookback').textContent=v('lookback')+' days'}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportResults(){
+  if(!lastResults.length){alert('No results to export.');return}
+  const filtered=filteredResults()
+  const allRows=lastResults
+  // Warn if filters are hiding results
+  const hasFilters=G('fSubdiv').value!=='all'||G('fConf').value!=='all'||G('fKw').value!=='all'||(G('fAssessor')&&G('fAssessor').value!=='all')||(G('fSearch').value||'').length>0
+  let rows=filtered
+  if(hasFilters&&filtered.length<allRows.length){
+    const choice=confirm(`Filters are active — exporting ${filtered.length} of ${allRows.length} deals.\n\nOK = export filtered results\nCancel = export all ${allRows.length} deals`)
+    if(!choice)rows=allRows
+  }
+  const data=[['MLS#','Address','Subdivision','List Price','$/sqft','Comp $/sqft','Variance %','Price Gap $','Deal Score','Confidence','DOM','Beds','Baths','Sqft','Year Built','Price Reduced %','Tax ID','Assessed Mkt Value','Taxable Value','List/Assessed %','Assessor Source','Keywords','Scope','# Comps','Comp 1 Address','Comp 1 Sold','Comp 1 $/sqft','Comp 1 Date','Comp 2 Address','Comp 2 Sold','Comp 2 $/sqft','Comp 2 Date','Remarks']]
+  rows.forEach(r=>{
+    const c1=r.comps[0]||{},c2=r.comps[1]||{}
+    const ad=r.taxId?assessorMap[normTaxId(r.taxId)]||assessorCache[normTaxId(r.taxId)]||null:null
+    const ratio=ad&&ad.mktValue>0?Math.round((r.listPrice/ad.mktValue)*100):''
+    data.push([r.mls,r.address,r.subdivision,r.listPrice,Math.round(r.ppsf),r.medianPpsf,r.variance,r.priceGap,r.dealScore,r.conf,r.dom||'',r.beds||'',r.baths||'',r.sqft||'',r.yearBuilt||'',r.reductionPct,r.taxId||'',ad?ad.mktValue:'',ad?ad.taxableValue:'',ratio,ad?(ad.tier===1?'uploaded':'SGID API'):'MLS estimated',r.kws.join('; '),r.scope,r.comps.length,c1.address||'',c1.soldPrice||'',c1.soldPpsf?Math.round(c1.soldPpsf):'',c1.soldDate?c1.soldDate.toLocaleDateString():'',c2.address||'',c2.soldPrice||'',c2.soldPpsf?Math.round(c2.soldPpsf):'',c2.soldDate?c2.soldDate.toLocaleDateString():'',r.remarks||''])
+  })
+  const ws=XLSX.utils.aoa_to_sheet(data)
+  ws['!cols']=[{wch:10},{wch:30},{wch:20},{wch:12},{wch:10},{wch:12},{wch:10},{wch:12},{wch:10},{wch:12},{wch:6},{wch:6},{wch:6},{wch:8},{wch:8},{wch:12},{wch:14},{wch:14},{wch:14},{wch:12},{wch:12},{wch:30},{wch:10},{wch:8},{wch:30},{wch:12},{wch:12},{wch:12},{wch:30},{wch:12},{wch:12},{wch:12},{wch:50}]
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Deals')
+  const fname=currentCity?`mls-deals-${currentCity.replace(/[^a-z0-9]/gi,'-').toLowerCase()}-${new Date().toISOString().slice(0,10)}.xlsx`:`mls-deals-${new Date().toISOString().slice(0,10)}.xlsx`
+  XLSX.writeFile(wb,fname)
+}
+function exportBackup(){
+  const data={_meta:{v:VER,exportedAt:new Date().toISOString(),by:cu?.name||'unknown'},settings,savedSearches,results:lastResults?serializeResults(lastResults):[],currentCity}
+  const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'})
+  const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`mls-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(u)
+}
+function handleImpSel(e){const f=e.target.files[0];if(f)readImp(f)}
+function readImp(f){const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(d.settings){settings={...defSettings(),...d.settings};lsSet('settings',settings);loadSettingsUI()}if(d.savedSearches){savedSearches={...savedSearches,...d.savedSearches};lsSet('savedSearches',savedSearches);renderSavedSearchNav()}if(d.currentCity){currentCity=d.currentCity;lsSet('currentCity',currentCity)}if(d.results){lastResults=rehydrate(d.results);lsSet('lastResults',d.results);showResultsBadge();populateSubdivFilter()}G('impMsg').innerHTML='<div class="al al-g">✓ Restored successfully</div>';loadBackup()}catch{G('impMsg').innerHTML='<div class="al al-e">Invalid backup file</div>'}};r.readAsText(f)}
+function loadBackup(){
+  const ss=lsGet('savedSearches')||{},cities=Object.keys(ss)
+  const cachedAssessor=Object.keys(assessorCache).length
+  const sgidMissing=lastResults.filter(r=>r.taxId&&!assessorMap[normTaxId(r.taxId)]&&!assessorCache[normTaxId(r.taxId)]).length
+  G('bkStats').innerHTML=`
+    <div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:.5rem">
+      <span>Active rows: <strong style="color:var(--green);font-family:var(--mono)">${activeRows.length}</strong></span>
+      <span>Sold rows: <strong style="color:var(--green);font-family:var(--mono)">${soldRows.length}</strong></span>
+      <span>Saved searches: <strong style="color:var(--green);font-family:var(--mono)">${cities.length}</strong></span>
+      <span>Assessor cached: <strong style="color:var(--green);font-family:var(--mono)">${cachedAssessor}</strong></span>
+    </div>
+    ${cities.map(c=>`<div style="font-size:11px;color:var(--muted);font-family:var(--mono)">${c}: ${ss[c].dealCount} deals · ${ago(ss[c].runAt)}</div>`).join('')}
+    ${sgidMissing>0?`<div style="margin-top:.5rem" class="al al-w"><strong>${sgidMissing} deals</strong> have no assessor data yet — expand their deal cards to trigger SGID lookup, or upload an assessor file with Tax IDs to pre-populate.</div>`:''}
+    <div style="margin-top:.5rem;font-size:11px;color:var(--muted)">All data auto-saved to localStorage. Export JSON to back up across browsers.</div>`
+}
+
+// ── Sample data ───────────────────────────────────────────────────────────────
+function loadSample(){
+  const ac=`MLS#,House Number,Street,City,Subdivision,Status,List Price,Original List Price,Total Square Feet,DOM,Total Bedrooms,Total Bathrooms,Year Built,North-South Coordinates,East-West Coordinates,Tax ID,Estimated Taxes,Public Remarks
+2141001,9823,Wasatch Blvd,Sandy,Raintree Village,Active,389000,415000,1850,45,3,2,1983,9823,1500,28-10-001-001,2800,Nice home needs some updating. Great opportunity for investor.
+2141002,10045,700 E,Sandy,Willow Creek,Active,790000,790000,3200,8,5,3,2015,10045,700,28-10-002-001,5100,Stunning home in prime location. Move in ready.
+2141004,2340,9400 S,Sandy,Raintree Village,Active,299000,310000,1580,95,3,1,1971,9400,2340,28-10-004-001,2200,Fixer upper priced to sell fast. As-is sale. Investor special. Needs TLC.
+2141006,9650,Millcreek Way,Sandy,Millcreek Meadows,Active,465000,480000,2100,38,4,2,1991,9650,1800,28-10-006-001,3200,Good home. Price reduced to sell.
+2141009,2010,Sycamore Ln,Sandy,Wasatch Hollow,Active,255000,289000,1400,120,3,1,1969,9600,2010,28-10-009-001,1800,Sweat equity opportunity! Sold as-is. Estate sale. Motivated sellers.`
+  const sc=`MLS#,House Number,Street,City,Subdivision,Status,List Price,Original List Price,Sold Price,Sold Date,Total Square Feet,DOM,Total Bedrooms,Total Bathrooms,Year Built,North-South Coordinates,East-West Coordinates,Tax ID,Public Remarks
+2102674,2156,Candlewood Dr,Sandy,Raintree Village,Sold,649900,649900,640000,2025-08-25,2282,25,4,2,1976,9675,2156,28-10-176-001,Beautiful updated home
+2141011,1300,9500 S,Sandy,Raintree Village,Sold,498000,515000,490000,2025-07-30,2050,14,3,2,1985,9500,1300,28-10-011-001,Updated kitchen
+2141012,9820,200 E,Sandy,Raintree Village,Sold,530000,530000,527000,2025-09-05,2200,19,4,2,1979,9820,200,28-10-012-001,Move in ready
+R100,9400,Pioneer Rd,Sandy,Raintree Village,Sold,475000,490000,465000,2025-06-15,1900,35,3,2,1980,9400,1800,28-10-100-001,Good bones
+R101,9350,Oak St,Sandy,Raintree Village,Sold,510000,510000,505000,2025-08-01,2100,20,4,2,1983,9350,2100,28-10-101-001,Updated bathrooms
+2141007,1120,Creek Rd,Sandy,Granite Cove,Sold,580000,580000,540000,2025-06-20,2400,55,4,2,1984,9600,1120,28-10-007-001,Fixer priced right
+2141010,9750,Maple Dr,Sandy,Millcreek Meadows,Sold,615000,615000,614000,2025-08-10,2600,22,4,2,1997,9750,1800,28-10-010-001,Excellent
+2141014,9700,Hillside Dr,Sandy,Granite Cove,Sold,560000,560000,545000,2025-08-15,2300,30,4,2,1988,9700,1500,28-10-014-001,Well maintained
+2141018,1050,Ridge Ln,Sandy,Wasatch Hollow,Sold,580000,595000,545000,2025-07-25,2350,40,4,2,1972,9600,1050,28-10-018-001,Needs work`
+  activeRows=parseRows(ac);soldRows=parseRows(sc)
+  saveRows('active');saveRows('sold')
+  updatePreview('active','sample-actives.csv');updatePreview('sold','sample-solds.csv')
+  if(!G('cityName').value)G('cityName').value='Sandy'
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1)
+function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+function ago(ts){const s=Math.floor((Date.now()-ts)/1000);if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'}
+
+// Wire drop zones after DOM is ready then init
+// File loading via label clicks only — no drag and drop
+init()
+</script>
+</body>
+</html>
